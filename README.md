@@ -18,6 +18,11 @@ Cookie 持久化，并通过 HTTP API 预下单 + 创建订单（支付需自行
 双击后以独立应用窗口打开、按需启动本地服务、关闭窗口即停止自己启动的服务；不想开终端时直接从桌面进入。
 详见 [docs/DESKTOP.md](docs/DESKTOP.md)。
 
+**完整安装包已就绪**：`D:\Script\runtime` 内置便携 Python 3.12、全部运行/测试依赖与离线 wheels；
+浏览器使用系统 Microsoft Edge / Google Chrome（Windows 10/11 通常自带 Edge）。双击 `setup.bat` 即可离线安装快捷方式，
+**不依赖外部 Python / DSH 运行时 / 联网**。
+文件清单、校验与修复方式见 [docs/INSTALL_BUNDLE.md](docs/INSTALL_BUNDLE.md)。
+
 ![控制台桌面端](docs/screenshots/02-console-desktop.png)
 
 更多截图：[访问门](docs/screenshots/01-access-gate.png) ·
@@ -69,14 +74,43 @@ Cookie 持久化，并通过 HTTP API 预下单 + 创建订单（支付需自行
 
 ## 2. 快速开始（Windows / 本机）
 
-环境要求：Python 3.11+（本项目在 Windows / Python 3.12、Microsoft Edge 159 上验证）、
-Microsoft Edge 或 Chrome（浏览器下单会自动探测；也可 `playwright install chromium`）。
-**不需要 Node.js、不需要构建步骤**，前端是 `/assets` 下的原生 HTML/CSS/JS。
+> **本目录就是完整安装包**：`runtime/` 自带便携 Python 3.12 + 全部运行/测试依赖 + 离线 wheels；
+> 浏览器使用系统 Edge/Chrome（Windows 10/11 通常自带）。普通用户不需要联网安装 Python、不需要 Node.js、不需要 DSH 运行时。
+> 系统要求：Windows 10/11 x64，以及 Microsoft Edge 或 Google Chrome（Windows 通常自带 Edge）。
+> 自包含目录清单、离线修复、迁移与验收步骤见 **[docs/INSTALL_BUNDLE.md](docs/INSTALL_BUNDLE.md)**。
+
+### 2.1 一键安装（普通用户，推荐）
+
+1. 把**整个 `D:\Script` 目录**（必须包含 `runtime\`）复制/解压到本机同一磁盘位置；不要只拷 `app` 或 `web`。
+2. 双击根目录的 **`setup.bat`**（或运行
+   `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\setup_bundle.ps1`）。
+   脚本不联网、不需要管理员权限，会：校验内置运行时 → 运行环境自检 → 用
+   `runtime\python\pythonw.exe` 创建桌面/开始菜单快捷方式 → 再次自检。
+3. 双击桌面快捷方式：**`在场 ZAICHANG`**（默认入口）、**`在场 · 大麦网`**、**`在场 · B站会员购`**；
+   也可以双击 `run.bat` / `run.ps1` 以控制台方式启动（同样优先使用内置 runtime）。
+4. 首次打开输入访问密码。演示默认密码 **`ticket-demo`**；想修改请复制 `.env.example` 为 `.env`，
+   修改 `ACCESS_PASSWORD` 后重新打开（真实模式请务必设置强密码）。
+5. 不需要联网安装任何依赖。若运行环境文件损坏，可用 `scripts\setup_bundle.ps1 -RepairRuntime`
+   从 `runtime\wheels` 离线重装依赖。
+
+常用自检/卸载命令（用内置 Python）：
+
+```powershell
+cd D:\Script
+.\runtime\python\python.exe scripts\check_env.py --browser
+.\runtime\python\python.exe desktop.py --check
+.\runtime\python\python.exe desktop.py --uninstall   # 只删 6 个快捷方式，不动 data/
+.\runtime\python\python.exe -m pytest -q            # 可选：完整回归测试
+```
+
+### 2.2 开发者方式：使用已有 Python / 虚拟环境
+
+如你已自行安装 Python 3.11+ 并希望用 venv 开发，可按传统方式安装（不会影响内置 runtime）：
 
 ```powershell
 cd D:\Script
 
-# 可选：创建虚拟环境
+# 可选：创建虚拟环境（不使用 runtime/ 时可这样）
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 
@@ -91,11 +125,10 @@ python scripts/check_env.py --browser
 # 启动
 python run.py
 
-# 或：安装桌面快捷方式，之后直接双击桌面图标（独立应用窗口）
-python desktop.py --install
 ```
 
-打开 **http://127.0.0.1:8000**。
+打开 **http://127.0.0.1:8000**。也可用 `.\.venv\Scripts\python.exe desktop.py --install` 创建
+指向 venv 的快捷方式（会覆盖原指向内置 runtime 的同名快捷方式；普通用户无需这一步，直接使用 2.1 的 `setup.bat`）。
 
 - 演示默认访问密码：**`ticket-demo`**（在 `.env` 的 `ACCESS_PASSWORD` 修改；真实模式务必修改）。
 - 首次启动会自动种入演示账号「星海测试员」，可以直接开始监控，无需先扫码。
@@ -104,9 +137,10 @@ python desktop.py --install
 - 国内网络安装慢时，可加镜像：`python -m pip install -i https://mirrors.aliyun.com/pypi/simple/ -r requirements.txt`。
 - 想观察浏览器下单过程：在 `.env` 设置 `BROWSER_HEADLESS=false` 后重启。
 
-> 浏览器下单默认优先尝试 Playwright 自带 Chromium，其次本机 Edge，再次 Chrome。
-> 如果三者都没有：`python -m playwright install chromium`，或在 `.env` 设置
-> `BROWSER_CHANNEL=msedge`（已有 Edge 时最省事）。
+> 浏览器：完整包**默认不内置 Chromium**，直接使用系统 Edge / Chrome（Windows 10/11 通常自带 Edge）。
+> 若你自行把 Playwright Chromium 装到 `runtime/browsers`，运行时会被自动优先使用；否则依次尝试本机 Edge、Chrome。
+> 若三者都没有：安装 Edge/Chrome，或运行 `.\runtime\python\python.exe -m playwright install chromium`
+> （需要联网），或在 `.env` 设置 `BROWSER_CHANNEL=msedge`。
 
 ### 第一次演示建议这样走
 
@@ -262,17 +296,17 @@ python desktop.py --install
 
 ```powershell
 # 只读探测真实公开活动/场次（不访问票档接口、不触发验证、不登录、不下单）
-python scripts/live_damai_probe.py 1101766290954 --detail-only
+.\runtime\python\python.exe scripts\live_damai_probe.py 1101766290954 --detail-only
 
 # 尝试完整只读（票档接口需要人工验证时会退出码 2 并说明；不绕过）
-python scripts/live_damai_probe.py 1101766290954
+.\runtime\python\python.exe scripts\live_damai_probe.py 1101766290954
 
 # 离线验收：使用公开详情 + 合成票档 fixture，不访问网络
 $env:TICKET_PROVIDER='damai'
 $env:DAMAI_FIXTURE_FILE='D:\Script\tests\fixtures\damai_offline_fixture.json'
 $env:DATA_DIR='D:\Script\data\damai_demo_tmp'
 $env:ACCESS_PASSWORD='ticket-demo'
-python run.py
+.\runtime\python\python.exe run.py
 ```
 
 离线 fixture 是测试数据（2 场 6 票档：早鸟票 98 可购、普通票 128 缺货登记、VIP 票 228 即将开抢、
@@ -293,10 +327,14 @@ python run.py
 
 ## 5. 桌面启动（Windows）
 
-不想每次开终端输入 `python run.py` 时，可安装桌面启动快捷方式：
+不想每次开终端输入 `python run.py` 时，可安装桌面启动快捷方式。**完整安装包用户只需双击
+根目录 `setup.bat`**：它用内置 `runtime\python\pythonw.exe` 创建以下 6 个快捷方式，完全离线、无需管理员权限。
 
 ```powershell
-# 推荐：用运行本项目的同一个 Python 安装快捷方式（桌面 + 开始菜单 Programs）
+# 完整安装包一键安装（推荐）
+setup.bat
+
+# 等价的手动方式：用运行本项目的同一个 Python 安装快捷方式（桌面 + 开始菜单 Programs）
 python desktop.py --install
 python desktop.py --check
 python desktop.py --uninstall
@@ -308,9 +346,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install_desktop.ps1 
 ```
 
 > 关键提示：快捷方式必须指向**装有本项目依赖的 Python 环境**。请优先用 `python desktop.py --install`
-> （`python` 用你平时成功运行 `python run.py` 的那个解释器）；本机 PATH 上的 `D:\Python312`
+> （`python` 用你平时成功运行 `python run.py` 的那个解释器）或直接运行 `setup.bat` 使用内置 runtime；
+> 本机 PATH 上的 `D:\Python312`
 > 未必装了 fastapi/uvicorn。直接跑 PowerShell 脚本若只能找到没装依赖的 Python，会给出警告并
-> 仍创建快捷方式，但双击会启动失败；此时请改传 `-PythonwPath`，或删掉重装。安装后可用
+> 仍创建快捷方式，但双击会启动失败；脚本现在会**优先自动发现 `runtime\python\pythonw.exe`**，
+> 也可显式传 `-PythonwPath`。安装后可用
 > `python desktop.py --check` 查看当前 Python、依赖、浏览器与端口。
 
 安装后会创建三个入口快捷方式（桌面与开始菜单 Programs 各一份，共 **6 个 `.lnk`**），双击即以
@@ -399,12 +439,16 @@ D:\Script
 │     └─ __init__.py         执行器工厂
 ├─ web/                      原生前端（index / styles / app + 独立收银台 checkout）
 ├─ tests/                    单元、API、离线映射、浏览器 E2E 与 QA 独立测试
-├─ docs/                     API 契约、桌面端说明、QA 报告、截图
-├─ scripts/                  check_env.py、live_*_probe.py、install/uninstall_desktop.ps1
+├─ docs/                     API 契约、安装包说明、桌面端说明、QA 报告、截图
+├─ scripts/                  check_env.py、live_*_probe.py、setup_bundle.ps1、install/uninstall_desktop.ps1
+├─ runtime/                  便携 Python 3.12 + 依赖 + wheels/（自包含运行环境；见 INSTALL_BUNDLE.md）
+├─ setup.bat                 完整安装包一键安装（校验 → 自检 → 6 个快捷方式）
+├─ requirements-lock.txt     35 个运行/测试依赖精确版本（与 runtime/wheels 匹配）
+├─ release/                  可分发完整 ZIP + SHA256SUMS（可选）
 ├─ desktop.py                桌面启动器（独立应用窗口 / 单实例 / 服务生命周期）
 ├─ run.py / run.ps1 / run.bat
 ├─ requirements.txt / requirements-dev.txt / pytest.ini / .env.example
-└─ data/                     运行时 Cookie、密钥、演示登出标记（gitignore）
+└─ data/                     运行时 Cookie、密钥、缓存、日志、桌面 profile（gitignore；不含在发布包）
 ```
 
 ### 任务状态机
@@ -552,6 +596,9 @@ D:\Script
 
 ## 9. 测试与验证
 
+> 以下命令里的 `python` 在**完整安装包**中请替换为 `.\runtime\python\python.exe`（或直接使用已确认装有依赖的
+> Python / 虚拟环境）；否则本机 PATH 上的 `D:\Python312` 可能缺依赖。也可以用 `.\runtime\python\python.exe -m pytest ...`。
+
 ```powershell
 # 快速：单元 + API + 离线适配器 + 监控调度 + URL/安全（不启动浏览器）
 python -m pytest -q -m "not e2e"
@@ -605,7 +652,7 @@ $env:RUN_DESKTOP_WINDOW='1'; python -m pytest -q tests/test_desktop_e2e.py -s; R
 | 大麦真实只读探测（活动/场次） | `python scripts/live_damai_probe.py 1101766290954 --detail-only` | PASS：活动「沈阳·2027跨年演唱会《美好的时光》— 沈阳站」，2026-12-31 两场（19:30 / 22:30）、场地/地址/限购/规则解析成功 |
 | 大麦票档接口真实试探（只读） | `python scripts/live_damai_probe.py 1101766290954` | 活动/场次可读；票档接口触发 `FAIL_SYS_USER_VALIDATE` → 明确提示人工验证（退出码 2），**未绕过、未重试轰炸** |
 | 大麦人工验证窗口（超时路径） | `verify_in_browser`（`DAMAI_VERIFY_TIMEOUT_SECONDS=30`） | 可见 Edge 窗口成功打开并加载活动页；等待 30s 无人工验证 → `DAMAI_VERIFICATION_TIMEOUT`，随后关闭窗口、无残留；**人工完成滑块的成功链路由用户操作，自动化不替代** |
-| 桌面快捷方式真实安装 | `python desktop.py --install`（DSH runtime Python） | 6 个 `.lnk` 已写入桌面 + 开始菜单 Programs；Target=`pythonw.exe`、WorkingDir=`D:\Script`、Icon=`web\app.ico,0`；QA 只读复核一致、未改动 |
+| 桌面快捷方式真实安装（Round 2 当时） | `python desktop.py --install`（当时绑定 DSH runtime Python） | 6 个 `.lnk` 写入桌面 + 开始菜单；QA 只读复核一致；**后续已由 9.4 的 `setup.bat` 重新指向内置 runtime** |
 | 真实桌面快捷方式启动（lead 手工） | 双击「在场 · 大麦网.lnk」→ 窗口 `WM_CLOSE` | `/api/health` 返回 `provider=damai`；出现 Edge 窗口「在场 ZAICHANG · 票务监控台」；关窗后 8000 停止监听、启动器退出、该 profile 的 msedge 进程为 0（日志见 `data/logs/desktop.log`） |
 | 环境自检 | `python scripts/check_env.py --browser` / `python desktop.py --check --provider damai` | PASS：依赖齐全、Edge 可启动、图标/脚本/端口检查通过 |
 
@@ -687,6 +734,28 @@ $env:RUN_DESKTOP_WINDOW='1'; python -m pytest -q tests/test_desktop_e2e.py -s; R
 （真实快捷方式安装状态、Round 2 数字、快捷方式数量、不保证买到、`--check` Playwright 文案）已同步到
 本 README、`docs/DESKTOP.md` 与 `desktop.py`。逐项 PASS/FAIL 表、14 张验收截图、5 份日志与残余风险见
 [docs/QA_REPORT_ROUND2.md](docs/QA_REPORT_ROUND2.md) 与 [docs/qa_round2/](docs/qa_round2/)。
+
+### 9.4 完整安装包（自包含 runtime）验证（2026-12-20）
+
+为满足「拿到 `D:\Script` 就能在干净 Windows 上离线安装并运行」，本轮新增 `runtime/` 便携运行环境
+与 `setup.bat` 一键安装；完整清单、迁移/修复与逐条验证见 **[docs/INSTALL_BUNDLE.md](docs/INSTALL_BUNDLE.md)**。
+
+| 检查 | 结果 |
+| --- | --- |
+| `runtime/python` 便携 CPython 3.12.14 + 全部依赖（含测试依赖） | 在新路径下 imports / tkinter / Playwright + Edge 全部通过；**不再依赖 DSH runtime 或 PATH 上的 Python** |
+| 离线 wheels | 35 个，54.3MB，精确匹配 `requirements-lock.txt`；`SHA256SUMS.txt` 校验；`pip --dry-run --no-index` 解析通过 |
+| `setup.bat` / `scripts/setup_bundle.ps1` | PASS：`SETUP_BUNDLE_OK`；6 个快捷方式已重新指向 `D:\Script\runtime\python\pythonw.exe` |
+| 真实快捷方式启动（「在场 · 大麦网」→ 关窗） | PASS：health `provider=damai`、窗口「在场 ZAICHANG · 票务监控台」、关窗后 8000 停止 / 启动器退出 / profile msedge 进程 0 |
+| `run.bat` / `run.ps1` | PASS：均使用 `D:\Script\runtime\python\python.exe` 启动，health 为 demo；已清理测试进程 |
+| 离线修复 `-RepairRuntime` | PASS：从 `runtime/wheels` 强制重装 35 包后 imports OK、依赖版本与锁文件一致 |
+| 内置 runtime 全量回归 | **516 passed, 2 skipped**，155.22s（[final_bundle_pytest.log](docs/qa_round2/final_bundle_pytest.log)） |
+| 内置 runtime 桌面窗口 e2e | **1 passed**，4.15s（[final_bundle_desktop_e2e.log](docs/qa_round2/final_bundle_desktop_e2e.log)） |
+
+> 浏览器说明：完整包默认使用系统 Microsoft Edge / Google Chrome（Windows 10/11 通常自带 Edge），
+> **不内置 Chromium**；如需完全脱离系统浏览器，可按 INSTALL_BUNDLE.md 用内置 Python 安装到 `runtime/browsers`。
+> 可分发压缩包：`release/ZAICHANG_Windows_x64_complete_20261220.zip`（约 204MB，SHA-256 记录于
+> `release/SHA256SUMS.txt`；不含个人 `data/`、`.env` 与缓存；已解压到干净目录冒烟通过）。
+
 <!-- TEST_RESULTS_END -->
 
 ---
@@ -702,9 +771,9 @@ $env:RUN_DESKTOP_WINDOW='1'; python -m pytest -q tests/test_desktop_e2e.py -s; R
   需由用户手动完成，自动化只覆盖了接口、映射、超时/取消与离线 watch 流程。
 - 大麦票档字段映射以本机探活详情与离线 fixture 为准；平台字段/接口变更可能导致加载失败，
   需更新 `app/providers/damai.py`。未实现大麦登录、自动下单、候补、支付或通知推送。
-- 桌面启动为「快捷方式 + 独立浏览器应用窗口」，不是打包后的独立 `.exe`；依赖本机 Python 环境，
-  移动项目目录后需重新安装快捷方式。Windows 快捷方式功能仅 Windows 可用；macOS/Linux 仍可用
-  `python run.py`。
+- 桌面启动为「快捷方式 + 独立浏览器应用窗口」，不是打包后的独立 `.exe`；运行依赖内置
+  `runtime\python` 与系统 Edge/Chrome（Windows 10/11 通常自带），移动项目目录后需重新运行
+  `setup.bat` 安装快捷方式。Windows 快捷方式功能仅 Windows 可用；macOS/Linux 仍可用 `python run.py`。
 - 任务、演示库存与演示订单只在内存中；重启服务后清空任务与演示状态，Cookie 与访问密钥保留。
   暂无断点恢复、订单中心、支付自动化、通知推送（微信/邮件/Webhook）；桌面端不会在窗口关闭后
   继续保活监控（关闭窗口即停自己启动的服务，可购提醒只在页面打开时可见）。
